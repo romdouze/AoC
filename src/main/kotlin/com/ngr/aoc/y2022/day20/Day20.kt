@@ -1,6 +1,7 @@
 package com.ngr.aoc.y2022.day20
 
 import com.ngr.aoc.Day
+import com.ngr.aoc.common.CircularList
 
 class Day20 : Day<Item, Long, Long>() {
 
