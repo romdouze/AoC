@@ -102,7 +102,7 @@ class WideWarehouse(
         var endOfBoxStack = listOf(dest)
 
         when (move) {
-            in listOf(Dir.`<`, Dir.`>`) -> {
+            in listOf(Dir.LEFT, Dir.RIGHT) -> {
                 endOfBoxStack = listOf(dest + move)
                 while (endOfBoxStack.any { it.isBox() }) {
                     pushedBoxes.add(currentBoxes[endOfBoxStack[0]]!!)
@@ -160,14 +160,18 @@ const val BOX = 'O'
 const val ROBOT = '@'
 
 enum class Dir(val dx: Int, val dy: Int) {
-    `>`(1, 0),
+    RIGHT(1, 0),
     `v`(0, 1),
-    `<`(-1, 0),
+    LEFT(-1, 0),
     `^`(0, -1);
 
     companion object {
         fun fromString(str: String) =
-            entries.first { it.name == str }
+            when (str) {
+                ">" -> RIGHT
+                "<" -> LEFT
+                else -> valueOf(str)
+            }
     }
 }
 

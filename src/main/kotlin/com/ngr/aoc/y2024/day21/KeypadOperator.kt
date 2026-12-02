@@ -126,45 +126,45 @@ enum class KeypadType(
     DIRECTIONAL(
         keyPositions = mapOf(
             Key.A to Point(2, 0),
-            Key.`>` to Point(2, 1),
+            Key.RIGHT to Point(2, 1),
             Key.v to Point(1, 1),
-            Key.`<` to Point(0, 1),
+            Key.LEFT to Point(0, 1),
             Key.`^` to Point(1, 0),
         ),
         pathCache = mapOf(
             Key.A to mapOf(
                 Key.A to emptyList(),
-                Key.`>` to listOf(S),
+                Key.RIGHT to listOf(S),
                 Key.v to listOf(W, S),
-                Key.`<` to listOf(S, W, W),
+                Key.LEFT to listOf(S, W, W),
                 Key.`^` to listOf(W),
             ),
-            Key.`>` to mapOf(
+            Key.RIGHT to mapOf(
                 Key.A to listOf(N),
-                Key.`>` to emptyList(),
+                Key.RIGHT to emptyList(),
                 Key.v to listOf(W),
-                Key.`<` to listOf(W, W),
+                Key.LEFT to listOf(W, W),
                 Key.`^` to listOf(W, N),
             ),
             Key.v to mapOf(
                 Key.A to listOf(N, E),
-                Key.`>` to listOf(E),
+                Key.RIGHT to listOf(E),
                 Key.v to emptyList(),
-                Key.`<` to listOf(W),
+                Key.LEFT to listOf(W),
                 Key.`^` to listOf(N),
             ),
-            Key.`<` to mapOf(
+            Key.LEFT to mapOf(
                 Key.A to listOf(E, E, N),
-                Key.`>` to listOf(E, E),
+                Key.RIGHT to listOf(E, E),
                 Key.v to listOf(E),
-                Key.`<` to emptyList(),
+                Key.LEFT to emptyList(),
                 Key.`^` to listOf(E, N),
             ),
             Key.`^` to mapOf(
                 Key.A to listOf(E),
-                Key.`>` to listOf(S, E),
+                Key.RIGHT to listOf(S, E),
                 Key.v to listOf(S),
-                Key.`<` to listOf(S, W),
+                Key.LEFT to listOf(S, W),
                 Key.`^` to emptyList(),
             ),
         )
@@ -182,9 +182,9 @@ enum class KeypadType(
 }
 
 enum class Key {
-    `>`,
+    RIGHT,
     v,
-    `<`,
+    LEFT,
     `^`,
     A,
     `0`,
@@ -200,14 +200,18 @@ enum class Key {
 
     companion object {
         fun fromString(key: String) =
-            entries.first { it.name == key }
+            when (key) {
+                ">" -> RIGHT
+                "<" -> LEFT
+                else -> valueOf(key)
+            }
     }
 }
 
 enum class Move(val dx: Int, val dy: Int, val key: Key) {
-    E(1, 0, Key.`>`),
+    E(1, 0, Key.RIGHT),
     S(0, 1, Key.v),
-    W(-1, 0, Key.`<`),
+    W(-1, 0, Key.LEFT),
     N(0, -1, Key.`^`),
     A(0, 0, Key.A)
 }
