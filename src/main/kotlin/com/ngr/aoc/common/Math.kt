@@ -1,5 +1,7 @@
 package com.ngr.aoc.common
 
+import kotlin.math.abs
+
 fun lcm(vararg n: Int): Int {
     val x1 = n.toList()
 
@@ -12,3 +14,5 @@ fun lcm(vararg n: Int): Int {
     }
     return x[0]
 }
+
+fun Double.isZero() = abs(this) < 1e-9
