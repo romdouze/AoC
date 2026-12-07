@@ -8,3 +8,6 @@ operator fun Point.plus(other: Point) =
 
 operator fun Point.minus(other: Point) =
     Point(x - other.x, y - other.y)
+
+fun Point.flipX() =
+    Point(-x, y)

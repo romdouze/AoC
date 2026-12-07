@@ -1,11 +1,17 @@
 package com.ngr.aoc.y2026.day6
 
 import com.ngr.aoc.Day
+import com.ngr.aoc.common.flipX
 import com.ngr.aoc.common.minus
 import java.awt.Point
 import java.io.InputStream
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sign
+import kotlin.math.sin
 
-class Day6 : Day<Pair<Int, Int>, Int, Int>() {
+class Day6 : Day<Pair<Int, Int>, Int, Point>() {
 
     private val gridMap = mutableMapOf<Int, List<Int>>()
     private val coordinateMap = mutableMapOf<Int, Point>()
@@ -31,10 +37,17 @@ class Day6 : Day<Pair<Int, Int>, Int, Int>() {
     override fun part1(lines: List<Pair<Int, Int>>) =
         coordinateMap.entries.first { it.value.x == WIDTH / 2 && it.value.y == WIDTH / 2 }.key
 
-    override fun part2(lines: List<Pair<Int, Int>>): Int {
+    override fun part2(lines: List<Pair<Int, Int>>): Point {
         val wantedP1 = Point(47, 30)
         val wantedP2 = Point(29, 59)
         val wantedP3 = Point(56, 35)
+
+        // Basis vectors
+        val wantedu = wantedP2 - wantedP1
+        val wantedv = wantedP3 - wantedP2
+
+        // Cross product
+        val wantedD = wantedu.x * wantedv.y - wantedu.y * wantedv.x
 
         val p1 = coordinateMap[1]!!
         val p2 = coordinateMap[2]!!
@@ -47,11 +60,43 @@ class Day6 : Day<Pair<Int, Int>, Int, Int>() {
         // Cross product
         val D = u.x * v.y - u.y * v.x
 
-        val flip = D > 0
+        val flip = D.sign != wantedD.sign
 
-        val p2026 = coordinateMap[2026]!!
+        val rotation = u.let {
+            if (flip) {
+                Point(-p2.x, p2.y) - Point(-p1.x, p1.y)
+            } else {
+                it
+            }
+        }.let { actualu ->
+            atan2(actualu.y.toDouble(), actualu.x.toDouble()) - atan2(wantedu.y.toDouble(), wantedu.x.toDouble())
+        }
 
-        return 0
+        val translation = p1.let {
+            val rotated = transform(flip, it, rotation)
+            Point(wantedP1.x - rotated.x, wantedP1.y - rotated.y)
+        }
+
+        val fixedp2026 = coordinateMap[2026]!!.let { p2026 ->
+            val rotated = transform(flip, p2026, rotation)
+
+            val translated = Point(rotated.x + translation.x, rotated.y + translation.y)
+            translated
+        }
+
+        return fixedp2026
+    }
+
+    private fun transform(flip: Boolean, point: Point, rotation: Double): Point {
+        val flipCorrected = if (flip) {
+            point.flipX()
+        } else point
+
+        val rotated = Point(
+            (cos(-rotation) * flipCorrected.x - sin(-rotation) * flipCorrected.y).roundToInt(),
+            (sin(-rotation) * flipCorrected.x - cos(-rotation) * flipCorrected.y).roundToInt(),
+        )
+        return rotated
     }
 
     private fun computeCoordinates(gridMap: Map<Int, List<Int>>) {
