@@ -3,6 +3,7 @@ package com.ngr.aoc.y2026.day6
 import com.ngr.aoc.Day
 import com.ngr.aoc.common.flipX
 import com.ngr.aoc.common.minus
+import com.ngr.aoc.common.plus
 import java.awt.Point
 import java.io.InputStream
 import kotlin.math.atan2
@@ -97,6 +98,42 @@ class Day6 : Day<Pair<Int, Int>, Int, Point>() {
             (sin(-rotation) * flipCorrected.x - cos(-rotation) * flipCorrected.y).roundToInt(),
         )
         return rotated
+    }
+
+    private fun part2WithMatrix(): Point {
+        val wantedP1 = Point(47, 30)
+        val wantedP2 = Point(29, 59)
+        val wantedP3 = Point(56, 35)
+
+        // Basis vectors
+        val wantedu = wantedP2 - wantedP1
+        val wantedv = wantedP3 - wantedP2
+
+        val p1 = coordinateMap[1]!!
+        val p2 = coordinateMap[2]!!
+        val p3 = coordinateMap[3]!!
+
+        // Basis vectors
+        val u = p2 - p1
+        val v = p3 - p2
+
+        val D = u.x * v.y - u.y * v.x
+
+        // The matrix M = | m11 m12 | that sends u to wantedu and v to wantedv:
+        //                | m21 m22 |
+        // M = [wantedu wantedv] * inverse([u v]). The divisions by D are exact, and every entry is 0, 1 or -1.
+        // It holds the rotation and, if there is one, the flip.
+        val m11 = (wantedu.x * v.y - wantedv.x * u.y) / D
+        val m12 = (wantedv.x * u.x - wantedu.x * v.x) / D
+        val m21 = (wantedu.y * v.y - wantedv.y * u.y) / D
+        val m22 = (wantedv.y * u.x - wantedu.y * v.x) / D
+
+        fun transform(p: Point) = Point(m11 * p.x + m12 * p.y, m21 * p.x + m22 * p.y)
+
+        // M only fixes the orientation: the translation is what is left between p1 and wantedP1
+        val translation = wantedP1 - transform(p1)
+
+        return transform(coordinateMap[2026]!!) + translation
     }
 
     private fun computeCoordinates(gridMap: Map<Int, List<Int>>) {
