@@ -1,12 +1,20 @@
 package com.ngr.aoc.y2026.day6
 
 import com.ngr.aoc.Day
+import com.ngr.aoc.common.minus
 import java.awt.Point
+import java.io.InputStream
 
 class Day6 : Day<Pair<Int, Int>, Int, Int>() {
 
     private val gridMap = mutableMapOf<Int, List<Int>>()
     private val coordinateMap = mutableMapOf<Int, Point>()
+    private var WIDTH = 0
+
+    override fun readInput(data: InputStream): List<Pair<Int, Int>> {
+        return super.readInput(data)
+            .also { computeCoordinates(gridMap) }
+    }
 
     override fun handleLine(lines: MutableList<Pair<Int, Int>>, line: String) {
         line.split("-").also {
@@ -20,13 +28,30 @@ class Day6 : Day<Pair<Int, Int>, Int, Int>() {
         }
     }
 
-    override fun part1(lines: List<Pair<Int, Int>>): Int {
-        computeCoordinates(gridMap)
-        return 0
-    }
+    override fun part1(lines: List<Pair<Int, Int>>) =
+        coordinateMap.entries.first { it.value.x == WIDTH / 2 && it.value.y == WIDTH / 2 }.key
 
     override fun part2(lines: List<Pair<Int, Int>>): Int {
-        TODO("Not yet implemented")
+        val wantedP1 = Point(47, 30)
+        val wantedP2 = Point(29, 59)
+        val wantedP3 = Point(56, 35)
+
+        val p1 = coordinateMap[1]!!
+        val p2 = coordinateMap[2]!!
+        val p3 = coordinateMap[3]!!
+
+        // Basis vectors
+        val u = p2 - p1
+        val v = p3 - p2
+
+        // Cross product
+        val D = u.x * v.y - u.y * v.x
+
+        val flip = D > 0
+
+        val p2026 = coordinateMap[2026]!!
+
+        return 0
     }
 
     private fun computeCoordinates(gridMap: Map<Int, List<Int>>) {
@@ -43,19 +68,26 @@ class Day6 : Day<Pair<Int, Int>, Int, Int>() {
                     current = next
                 } while (gridMap[current]!!.size > 2)
 
+                WIDTH = coordinateMap[current]!!.x + 1
+
                 // Next rows
-                var startOfRow = gridMap[corner.key]!!.first { !coordinateMap.containsKey(it) }
-                coordinateMap[startOfRow] = Point(0, 1)
-                current = startOfRow
-                do {
-                    val currentCoordinates = coordinateMap[current]!!
-                    val next = gridMap[current]!!.first {
-                        !coordinateMap.containsKey(it) &&
-                                gridMap[it]!!.any { coordinateMap.containsKey(it) && it != current }
-                    }
-                    coordinateMap[next] = Point(currentCoordinates.x + 1, currentCoordinates.y)
-                    current = next
-                } while (gridMap[current]!!.size > 3)
+                var startOfRow: Int? = gridMap[corner.key]!!.first { !coordinateMap.containsKey(it) }
+
+                while (startOfRow != null) {
+                    coordinateMap[startOfRow] = Point(0, coordinateMap[current]!!.y + 1)
+                    current = startOfRow
+                    do {
+                        val currentCoordinates = coordinateMap[current]!!
+                        val next = gridMap[current]!!.first {
+                            !coordinateMap.containsKey(it) &&
+                                    gridMap[it]!!.any { coordinateMap.containsKey(it) && it != current }
+                        }
+                        coordinateMap[next] = Point(currentCoordinates.x + 1, currentCoordinates.y)
+                        current = next
+                    } while (gridMap[current]!!.size > 3)
+
+                    startOfRow = gridMap[startOfRow]!!.firstOrNull { !coordinateMap.containsKey(it) }
+                }
             }
     }
 }
