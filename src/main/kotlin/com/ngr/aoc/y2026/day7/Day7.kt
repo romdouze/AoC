@@ -17,8 +17,14 @@ class Day7 : Day<ShovelDirection, Point, Point>() {
     }
 
     override fun part1(lines: List<ShovelDirection>) =
-        directions["SHOVEL"]!!.first().computePos(directions)
+        directions.computePos("SHOVEL", emptySet())
+            .takeIf { it.unknowns.isEmpty() }
+            ?.constant?.toPoint()
+            ?: throw IllegalStateException("SHOVEL could not be resolved")
 
     override fun part2(lines: List<ShovelDirection>) =
-        directions["X"]!!.first().computePos(directions)
+        directions.computePos("X", emptySet())
+            .takeIf { it.unknowns.isEmpty() }
+            ?.constant?.toPoint()
+            ?: throw IllegalStateException("X could not be resolved")
 }

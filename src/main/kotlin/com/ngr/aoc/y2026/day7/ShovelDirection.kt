@@ -1,11 +1,14 @@
 package com.ngr.aoc.y2026.day7
 
+import com.ngr.aoc.common.PointD
 import com.ngr.aoc.common.plus
+import com.ngr.aoc.common.unaryMinus
 import java.awt.Point
 
 sealed class ShovelDirection(
     val location: String,
-    val dependencies: Set<String> = emptySet(),
+    val reverseLocations: List<String> = emptyList(),
+    val origin: ShovelDirection? = null,
 ) {
     companion object {
         private val AT_PATTERN = """(?<loc>\w+) is at (?<x>\d+),(?<y>\d+)""".toRegex()
@@ -17,14 +20,14 @@ sealed class ShovelDirection(
             AT_PATTERN.matchEntire(input)?.let {
                 At(
                     it.groups["loc"]!!.value,
-                    Point(it.groups["x"]!!.value.toInt(), it.groups["y"]!!.value.toInt())
+                    PointD(it.groups["x"]!!.value.toDouble(), it.groups["y"]!!.value.toDouble())
                 )
             } ?: FROM_PATTERN.matchEntire(input)?.let {
                 From(
                     it.groups["loc"]!!.value,
-                    Point(
-                        it.groups["x"]!!.value.toInt(),
-                        it.groups["y"]!!.value.toInt(),
+                    PointD(
+                        it.groups["x"]!!.value.toDouble(),
+                        it.groups["y"]!!.value.toDouble(),
                     ),
                     it.groups["from"]!!.value,
                 )
@@ -37,37 +40,90 @@ sealed class ShovelDirection(
             } ?: throw IllegalArgumentException("Invalid input")
     }
 
-    abstract fun computePos(directions: Map<String, List<ShovelDirection>>): Point
+    abstract fun computePos(directions: Map<String, List<ShovelDirection>>, visited: Set<ShovelDirection>): Partial
+    abstract fun reverseFor(location: String): ShovelDirection
 }
 
 class At(
     location: String,
-    val at: Point,
+    val at: PointD,
 ) : ShovelDirection(location) {
-    override fun computePos(directions: Map<String, List<ShovelDirection>>) = at
+    override fun computePos(directions: Map<String, List<ShovelDirection>>, visited: Set<ShovelDirection>) =
+        Partial(at)
+
+    override fun reverseFor(location: String) =
+        throw IllegalStateException("No reverse for At")
 }
 
 class From(
     location: String,
-    val dir: Point,
+    val dir: PointD,
     val from: String,
-) : ShovelDirection(location, setOf(from)) {
-    override fun computePos(directions: Map<String, List<ShovelDirection>>) =
-        directions[from]!!
-            .map { it.computePos(directions) + dir }
-            .first()
+    origin: ShovelDirection? = null,
+) : ShovelDirection(location, listOf(from), origin) {
+    override fun computePos(directions: Map<String, List<ShovelDirection>>, visited: Set<ShovelDirection>) =
+        directions.computePos(from, visited + (origin ?: this)).let { Partial(it.constant + dir, it.unknowns) }
+
+    override fun reverseFor(location: String) = From(location, -dir, this.location, this)
 }
 
 class Between(
     location: String,
     val from: String,
     val to: String,
-) : ShovelDirection(location, setOf(from, to)) {
-    override fun computePos(directions: Map<String, List<ShovelDirection>>) =
-        (directions[from]!! to directions[to]!!)
-            .let {
-                val fromPos = it.first.first().computePos(directions)
-                val toPos = it.second.first().computePos(directions)
-                Point((fromPos.x + toPos.x) / 2, (fromPos.y + toPos.y) / 2)
-            }
+) : ShovelDirection(location, listOf(from, to)) {
+    override fun computePos(directions: Map<String, List<ShovelDirection>>, visited: Set<ShovelDirection>) {
+        val fromPos = directions.computePos(from, visited + this)
+        val toPos = directions.computePos(to, visited + this)
+
+        between(fromPos, toPos)
+    }
+
+    override fun reverseFor(location: String) =
+        MirrorFrom(location, if (location == from) to else from, this.location, this)
 }
+
+class MirrorFrom(
+    location: String,
+    val source: String,
+    val mirror: String,
+    origin: ShovelDirection,
+) : ShovelDirection(location, listOf(source, mirror), origin) {
+    override val computePos: (Map<String, List<ShovelDirection>>, visited: Set<ShovelDirection>) -> Point? =
+        { directions: Map<String, List<ShovelDirection>>, visited ->
+            val source = directions.computePos(source, visited + origin)
+            val mirror = directions.computePos(mirror, visited + origin)
+            if (source != null && mirror != null)
+                mirror + mirror - source
+            else null
+        }
+
+    override fun reverseFor(location: String): ShovelDirection {
+        TODO("Not yet implemented")
+    }
+}
+
+fun Map<String, List<ShovelDirection>>.computePos(location: String, visited: Set<ShovelDirection>): Partial =
+    get(location)?.filter { !visited.contains(it) }
+        ?.firstNotNullOfOrNull { it.computePos(this, visited) }
+        ?: findReverseFor(location, visited)
+            .firstNotNullOfOrNull { it.computePos(this, visited) }
+
+fun Map<String, List<ShovelDirection>>.findReverseFor(
+    location: String,
+    visited: Set<ShovelDirection>
+): List<ShovelDirection> =
+    values.flatten()
+        .filter { it.reverseLocations.contains(location) && !visited.contains(it) }
+        .map { it.reverseFor(location) }
+
+// position = constant + sum (unknown * coef)
+data class Partial(
+    val constant: PointD,
+    val unknowns: Map<String, Double> = emptyMap(),
+)
+
+operator fun Partial.plus(other: Partial) =
+    Partial(constant + other.constant, unknowns + other.unknowns)
+
+fun between(from: Partial, to: Partial) =
