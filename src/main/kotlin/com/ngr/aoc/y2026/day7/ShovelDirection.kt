@@ -5,6 +5,7 @@ import com.ngr.aoc.common.minus
 import com.ngr.aoc.common.plus
 import com.ngr.aoc.common.times
 import com.ngr.aoc.common.unaryMinus
+import kotlin.math.abs
 
 sealed class ShovelDirection(
     val location: String,
@@ -101,14 +102,18 @@ class MirrorFrom(
     }
 }
 
-fun Map<String, List<ShovelDirection>>.computePos(location: String, visited: Set<ShovelDirection>): Partial =
-    get(location)?.filter { !visited.contains(it) }
-        ?.map { it.computePos(this, visited) }
-        ?.firstOrNull { it.unknowns.isEmpty() }
-        ?: findReverseFor(location, visited)
-            .map { it.computePos(this, visited) }
-            .firstOrNull { it.unknowns.isEmpty() }
+fun Map<String, List<ShovelDirection>>.computePos(location: String, visited: Set<ShovelDirection>): Partial {
+    val allPartials = (
+            get(location)?.filter { !visited.contains(it) }
+                ?.mapNotNull { it.computePos(this, visited).solveFor(location) }
+                ?: emptyList()
+            ) + findReverseFor(location, visited)
+        .mapNotNull { it.computePos(this, visited).solveFor(location) }
+
+    return allPartials.takeIf { it.isNotEmpty() }
+        ?.minByOrNull { it.unknowns.size }
         ?: Partial(PointD.ZERO, mapOf(location to 1.0))
+}
 
 fun Map<String, List<ShovelDirection>>.findReverseFor(
     location: String,
@@ -122,19 +127,34 @@ fun Map<String, List<ShovelDirection>>.findReverseFor(
 data class Partial(
     val constant: PointD,
     val unknowns: Map<String, Double> = emptyMap(),
-)
+) {
+    fun solveFor(location: String): Partial? =
+        unknowns[location]?.let {
+            if ((it - 1.0).isZero()) return null
+            else Partial(constant, unknowns - location) * (1.0 / (1.0 - it))
+        } ?: this
 
-operator fun Partial.plus(other: Partial) =
-    Partial(constant + other.constant, unknowns.mapValues { it.value + (other.unknowns[it.key] ?: 0.0) }
-        .filterValues { it != 0.0 })
+    operator fun plus(other: Partial) =
+        Partial(
+            constant + other.constant, unknowns.mergeWith(other.unknowns) { a, b -> (a ?: 0.0) + (b ?: 0.0) }
+                .filterValues { !it.isZero() }
+        )
 
-operator fun Partial.minus(other: Partial) =
-    Partial(constant - other.constant, unknowns.mapValues { it.value - (other.unknowns[it.key] ?: 0.0) }
-        .filterValues { it != 0.0 })
+    operator fun minus(other: Partial) =
+        Partial(
+            constant - other.constant, unknowns.mergeWith(other.unknowns) { a, b -> (a ?: 0.0) - (b ?: 0.0) }
+                .filterValues { !it.isZero() }
+        )
 
-operator fun Partial.times(scalar: Double) =
-    Partial(constant * scalar, unknowns.mapValues { it.value * scalar }
-        .filterValues { it != 0.0 })
+    operator fun times(scalar: Double) =
+        Partial(constant * scalar, unknowns.mapValues { it.value * scalar }
+            .filterValues { !it.isZero() })
+}
 
 fun between(from: Partial, to: Partial) =
     (from + to) * 0.5
+
+fun Map<String, Double>.mergeWith(other: Map<String, Double>, mergeFunction: (a: Double?, b: Double?) -> Double) =
+    (keys + other.keys).associateWith { mergeFunction(this[it], other[it]) }
+
+fun Double.isZero() = abs(this) < 1e-9
