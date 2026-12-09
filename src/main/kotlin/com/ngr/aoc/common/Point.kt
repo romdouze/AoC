@@ -42,5 +42,8 @@ operator fun PointD.unaryMinus() =
 operator fun PointD.times(scalar: Double) =
     PointD(x * scalar, y * scalar)
 
+operator fun PointD.div(scalar: Double) =
+    PointD(x / scalar, y / scalar)
+
 fun between(a: PointD, b: PointD) =
     PointD((a.x + b.x) / 2, (a.y + b.y) / 2)
