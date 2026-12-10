@@ -18,8 +18,8 @@ class Day8 : Day<String, String, String>() {
     }
 
     override fun part1(lines: List<String>) =
-        PasswordGenerator(seed, start, length).generateByReverse()
+        PasswordGenerator(seed, start, length).generate()
 
     override fun part2(lines: List<String>) =
-        PasswordGenerator(seed, start, length, padding = 100000000000000).generate()
+        PasswordGenerator(seed, start, length, offset = 100000000000000).generate()
 }
