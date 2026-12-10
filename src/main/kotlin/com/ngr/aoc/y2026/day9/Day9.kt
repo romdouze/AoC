@@ -25,10 +25,21 @@ class Day9 : Day<String, Long, Long>() {
     override fun part1(lines: List<String>): Long {
         circuitBoardSolver = CircuitBoardSolver(WIDTH, HEIGHT, tiles, unresolved)
         return computePrintTime(circuitBoardSolver.resolveForced())
+
     }
 
     override fun part2(lines: List<String>): Long {
         circuitBoardSolver = CircuitBoardSolver(WIDTH, HEIGHT, tiles, unresolved)
-        return computePrintTime(circuitBoardSolver.resolveFully())
+        return computePrintTime(
+            circuitBoardSolver.resolveFully()
+                .also { it.print() })
     }
+
+    private fun Map<Point, Tile>.print() =
+        (0 until HEIGHT).forEach { y ->
+            (0 until WIDTH).forEach { x ->
+                print(get(Point(x, y)) ?: ".")
+            }
+            println()
+        }
 }

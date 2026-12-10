@@ -21,6 +21,7 @@ class CircuitBoardSolver(
             unresolved.removeIf { spot ->
                 val requiredOuts = spot.requiredOuts()
                 val optionalOuts = spot.optionalOuts()
+
                 Tile.placeable().singleOrNull {
                     it.outs.containsAll(requiredOuts) &&
                             it.outs.all { requiredOuts.contains(it) || optionalOuts.contains(it) }
@@ -36,18 +37,51 @@ class CircuitBoardSolver(
     }
 
     fun resolveFully(): Map<Point, Tile> {
-        resolveForced()
+        var change = true
+        while (change) {
+            change = false
+            resolveForced()
+            unresolved.removeIf { spot ->
+                val requiredOuts = spot.requiredOuts()
+                val optionalOuts = spot.optionalOuts()
+
+                Tile.placeable().singleOrNull {
+                    it.outs.containsAll(requiredOuts) &&
+                            it.outs.all { requiredOuts.contains(it) || optionalOuts.contains(it) } &&
+                            it.outs.filter { optionalOuts.contains(it) }.none { out ->
+                                isForbidden(spot to it, spot + out)
+                            }
+                }?.also {
+                    tiles[spot] = it
+                    change = true
+                }?.let { true }
+                    ?: false
+
+            }
+        }
 
         return tiles
     }
 
+    private fun isForbidden(tile: Pair<Point, Tile>, spot: Point): Boolean {
+        val requiredOuts = spot.requiredOuts(tiles + tile)
+        val optionalOuts = spot.optionalOuts(unresolved - tile.first)
+        return (requiredOuts.size + optionalOuts.size) % 2 != 0
+    }
+
     private fun Point.requiredOuts() =
+        requiredOuts(tiles)
+
+    private fun Point.requiredOuts(tiles: Map<Point, Tile>) =
         Dir.entries.filter {
             val outPos = this + it
             tiles[outPos]?.outs?.contains(it.opposite()) == true
         }
 
     private fun Point.optionalOuts() =
+        optionalOuts(unresolved)
+
+    private fun Point.optionalOuts(unresolved: Set<Point>) =
         Dir.entries.filter {
             val outPos = this + it
             outPos.inside() && unresolved.contains(outPos)
