@@ -6,8 +6,14 @@ import kotlin.math.roundToInt
 operator fun Point.plus(other: Point) =
     Point(x + other.x, y + other.y)
 
+operator fun Point.plus(dir: Dir) =
+    Point(x + dir.dx, y + dir.dy)
+
 operator fun Point.minus(other: Point) =
     Point(x - other.x, y - other.y)
+
+operator fun Point.minus(dir: Dir) =
+    Point(x - dir.dx, y - dir.dy)
 
 fun Point.flipX() =
     Point(-x, y)
