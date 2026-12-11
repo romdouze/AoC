@@ -32,7 +32,8 @@ class Day9 : Day<String, Long, Long>() {
         circuitBoardSolver = CircuitBoardSolver(WIDTH, HEIGHT, tiles, unresolved)
         return computePrintTime(
             circuitBoardSolver.resolveFully()
-                .also { it.print() })
+//                .also { it.print() }
+        )
     }
 
     private fun Map<Point, Tile>.print() =

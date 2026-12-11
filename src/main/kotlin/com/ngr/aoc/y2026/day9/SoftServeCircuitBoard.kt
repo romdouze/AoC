@@ -14,6 +14,45 @@ class CircuitBoardSolver(
     private val tiles = tiles.toMutableMap()
     private val unresolved = unresolved.toMutableSet()
 
+    private val tracks = mutableMapOf<Int, MutableSet<Point>>()
+    private val tileTracks = mutableMapOf<Point, Int>()
+
+    init {
+        val untracked = tiles.filterValues { it != Tile.`#` }.toMutableMap()
+        var nextId = 0
+        while (untracked.isNotEmpty()) {
+            val (pos, tile) = untracked.entries.first()
+
+            val track = buildSet {
+                addAll(setOf(pos))
+                addAll(followTrack(tiles, pos + tile.outs[0], tile.outs[0]))
+                addAll(followTrack(tiles, pos + tile.outs[1], tile.outs[1]))
+            }
+
+            untracked.keys.removeAll(track)
+            tileTracks.putAll(track.associateWith { nextId })
+            tracks[nextId++] = track.toMutableSet()
+        }
+    }
+
+    private fun followTrack(
+        tiles: Map<Point, Tile>,
+        pos: Point,
+        dir: Dir
+    ): Set<Point> {
+        val track = mutableSetOf<Point>()
+        var currentPos = pos
+        var currentDir = dir
+        while (tiles.containsKey(currentPos)) {
+            val currentTile = tiles[currentPos]!!
+            track.add(currentPos)
+            currentDir = currentTile.outs.first { it != currentDir.opposite() }
+            currentPos += currentDir
+        }
+        return track
+    }
+
+
     fun resolveForced(): Map<Point, Tile> {
         var change = true
         while (change) {
@@ -26,7 +65,7 @@ class CircuitBoardSolver(
                     it.outs.containsAll(requiredOuts) &&
                             it.outs.all { requiredOuts.contains(it) || optionalOuts.contains(it) }
                 }?.also {
-                    tiles[spot] = it
+                    addTile(spot, it)
                     change = true
                 }?.let { true }
                     ?: false
@@ -49,10 +88,10 @@ class CircuitBoardSolver(
                     it.outs.containsAll(requiredOuts) &&
                             it.outs.all { requiredOuts.contains(it) || optionalOuts.contains(it) } &&
                             it.outs.filter { optionalOuts.contains(it) }.none { out ->
-                                isForbidden(spot to it, spot + out)
+                                wouldLoop(spot to it, spot + out)
                             }
                 }?.also {
-                    tiles[spot] = it
+                    addTile(spot, it)
                     change = true
                 }?.let { true }
                     ?: false
@@ -63,11 +102,38 @@ class CircuitBoardSolver(
         return tiles
     }
 
-    private fun isForbidden(tile: Pair<Point, Tile>, spot: Point): Boolean {
-        val requiredOuts = spot.requiredOuts(tiles + tile)
-        val optionalOuts = spot.optionalOuts(unresolved - tile.first)
-        return (requiredOuts.size + optionalOuts.size) % 2 != 0
+    private fun addTile(spot: Point, tile: Tile) {
+        tiles[spot] = tile
+        if (tile.outs.none { tiles.containsKey(spot + it) }) {
+            val nextTrackId = tracks.keys.max() + 1
+            tracks[nextTrackId] = mutableSetOf(spot)
+            tileTracks[spot] = nextTrackId
+        } else {
+            tileTracks[spot + tile.outs[0]]?.also { trackIdA ->
+                tracks[trackIdA]!!.add(spot)
+                tileTracks[spot] = trackIdA
+
+                tileTracks[spot + tile.outs[1]]?.also { trackIdB ->
+                    tracks[trackIdA]!!.addAll(tracks[trackIdB]!!)
+                    tileTracks.putAll(tracks[trackIdB]!!.associateWith { trackIdA })
+                    tracks.remove(trackIdB)
+                }
+            } ?: run {
+                tileTracks[spot + tile.outs[1]]?.also { trackIdB ->
+                    tracks[trackIdB]!!.add(spot)
+                    tileTracks[spot] = trackIdB
+                }
+            }
+        }
     }
+
+    private fun wouldLoop(tile: Pair<Point, Tile>, spot: Point) =
+        spot.requiredOuts(tiles + tile).let { outs ->
+            outs.size == 2 &&
+                    outs.firstNotNullOf { tileTracks[spot + it] } ==
+                    tile.second.outs.first { tile.first + it != spot }
+                        .let { tileTracks[tile.first + it] }
+        }
 
     private fun Point.requiredOuts() =
         requiredOuts(tiles)
