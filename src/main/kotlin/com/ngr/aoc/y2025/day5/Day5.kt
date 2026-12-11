@@ -1,10 +1,12 @@
 package com.ngr.aoc.y2025.day5
 
 import com.ngr.aoc.Day
+import com.ngr.aoc.common.aggregate
+import com.ngr.aoc.common.size
 
 class Day5 : Day<Long, Int, Long>() {
 
-    private val ranges = mutableSetOf<LongRange>()
+    private val ranges = mutableListOf<LongRange>()
 
     override fun handleLine(lines: MutableList<Long>, line: String) {
         if (line.isBlank()) return

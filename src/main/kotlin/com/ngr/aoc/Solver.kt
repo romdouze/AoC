@@ -9,7 +9,7 @@ import kotlin.reflect.full.functions
 
 object Solver {
     private const val YEAR = 2026
-    private const val DAY = 10
+    private const val DAY = 11
 
     @JvmStatic
     fun main(args: Array<String>) {
