@@ -5,9 +5,12 @@ data class LogisticsSoftware(
 ) {
     fun compute(item: Long) =
         instructions.fold(item) { acc, instruction ->
-            if (instruction.condition?.check(acc) != false) {
-                instruction.operation.compute(acc)
-            } else acc
+            instruction.compute(acc)
+        }
+
+    fun reverseCompute(item: Long) =
+        instructions.reversed().fold(setOf(item)) { values, instruction ->
+            values.flatMap { instruction.reverseCompute(it) }.toSet()
         }
 }
 
@@ -45,6 +48,24 @@ data class Instruction(
             )
         }
     }
+
+    fun compute(value: Long) =
+        if (condition?.check(value) != false) {
+            operation.compute(value)
+        } else value
+
+    fun reverseCompute(value: Long) =
+        operation.reverseCompute(value).let {
+            if (condition?.check(value) == false) {
+                if (condition.check(it)) {
+                    setOf(value, it)
+                } else {
+                    setOf(value)
+                }
+            } else {
+                setOf(it)
+            }
+        }
 }
 
 interface Operation {
