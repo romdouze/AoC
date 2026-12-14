@@ -1,6 +1,6 @@
 package com.ngr.aoc.y2026.day8
 
-import com.ngr.aoc.y2025.day5.size
+import com.ngr.aoc.common.size
 import kotlin.math.ceil
 import kotlin.math.sqrt
 

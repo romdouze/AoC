@@ -1,5 +1,7 @@
 package com.ngr.aoc.y2026.day11
 
+import com.ngr.aoc.common.aggregate
+
 data class LogisticsSoftware(
     val instructions: List<Instruction>,
 ) {
@@ -8,9 +10,10 @@ data class LogisticsSoftware(
             instruction.compute(acc)
         }
 
-    fun reverseCompute(item: Long) =
-        instructions.reversed().fold(setOf(item)) { values, instruction ->
-            values.flatMap { instruction.reverseCompute(it) }.toSet()
+    fun reverseComputeRanges(item: Long) =
+        instructions.reversed().fold(listOf(item..item)) { values, instruction ->
+            values.flatMap { instruction.reverseComputeRange(it) }
+                .aggregate(mergeNeighbours = true)
         }
 }
 
@@ -54,43 +57,60 @@ data class Instruction(
             operation.compute(value)
         } else value
 
-    fun reverseCompute(value: Long) =
-        operation.reverseCompute(value).let {
-            if (condition?.check(value) == false) {
-                if (condition.check(it)) {
-                    setOf(value, it)
-                } else {
-                    setOf(value)
-                }
-            } else {
+    fun reverseComputeRange(range: LongRange): Set<LongRange> =
+        operation.reverseComputeRange(range).let {
+            if (condition == null) {
                 setOf(it)
+            } else {
+                val rangeMatches = condition.checkRange(range)
+                val originMatches = condition.checkRange(it)
+
+                setOfNotNull(rangeMatches.second.takeIf { !it.isEmpty() }, originMatches.first.takeIf { !it.isEmpty() })
             }
         }
 }
 
 interface Operation {
     val compute: (acc: Long) -> Long
-    val reverseCompute: (acc: Long) -> Long
+    val reverseComputeRange: (range: LongRange) -> LongRange
 }
 
 data class Adder(val x: Long) : Operation {
     override val compute = { acc: Long -> acc + x }
-    override val reverseCompute = { acc: Long -> acc - x }
+    override val reverseComputeRange =
+        { range: LongRange -> range.first - x..range.last - x }
 }
 
 data class Subber(val x: Long) : Operation {
     override val compute = { acc: Long -> x - acc }
-    override val reverseCompute = { acc: Long -> x - acc }
+    override val reverseComputeRange =
+        { range: LongRange -> x - range.last..x - range.first }
 }
 
 interface Condition {
+    val x: Long
     val check: (acc: Long) -> Boolean
+    val checkRange: (range: LongRange) -> Pair<LongRange, LongRange>
 }
 
-data class GreaterThan(val x: Long) : Condition {
+data class GreaterThan(override val x: Long) : Condition {
     override val check = { acc: Long -> acc > x }
+    override val checkRange = { range: LongRange -> range.partition(x, check) }
 }
 
-data class LessThan(val x: Long) : Condition {
+data class LessThan(override val x: Long) : Condition {
     override val check = { acc: Long -> acc < x }
+    override val checkRange = { range: LongRange -> range.partition(x, check) }
+}
+
+fun LongRange.partition(x: Long, predicate: (Long) -> Boolean): Pair<LongRange, LongRange> {
+    val firstMatch = predicate(first)
+    val lastMatch = predicate(last)
+
+    return when {
+        firstMatch && lastMatch -> this to LongRange.EMPTY
+        !firstMatch && !lastMatch -> LongRange.EMPTY to this
+        firstMatch -> first until x to x..last
+        else -> x + 1..last to first..x
+    }
 }
