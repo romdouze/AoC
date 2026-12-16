@@ -1,9 +1,9 @@
 package com.ngr.aoc.y2026.day12
 
 import com.ngr.aoc.common.Dir
-import com.ngr.aoc.common.generateAllPairs
 import com.ngr.aoc.common.plus
 import java.awt.Point
+import kotlin.math.min
 
 class RecursiveWalker(
     rooms: List<Room>,
@@ -11,11 +11,8 @@ class RecursiveWalker(
     private val START_ROOM = "T"
     private val rooms = rooms.associateBy { it.name }
 
-    fun shortestPathFromLeftToRight(): Long {
-        rooms[START_ROOM]!!.let {
-
-        }
-    }
+    fun shortestPathFromLeftToRight(depth: Int) =
+        rooms[START_ROOM]!!.shortestPath(Dir.L, Dir.R, rooms, 0, depth)
 }
 
 data class Room(
@@ -25,56 +22,100 @@ data class Room(
     val recursiveLayout: Map<Point, String>,
     val paths: Set<Point>,
 ) {
+    private val entrances = mapOf(
+        Dir.L to paths.first { it.x == 0 },
+        Dir.U to paths.first { it.y == 0 },
+        Dir.R to paths.first { it.x == width - 1 },
+        Dir.D to paths.first { it.y == height - 1 },
+    )
 
-    fun flood(depth: Int, maxDepth: Int): Map<Pair<Dir, Dir>, Long> {
-        if (depth == maxDepth) {
+    private val sides = mapOf(
+        Dir.L to recursiveLayout.filterKeys { it.x == 0 },
+        Dir.U to recursiveLayout.filterKeys { it.y == 0 },
+        Dir.R to recursiveLayout.filterKeys { it.x == width - 1 },
+        Dir.D to recursiveLayout.filterKeys { it.y == height - 1 },
+    )
 
+    fun shortestPath(from: Dir, to: Dir, rooms: Map<String, Room>, depth: Int, maxDepth: Int): Long {
+        return if (depth == maxDepth) {
+            floodMundane(from, to)
+        } else {
+            floodRecursive(from, to, rooms, depth, maxDepth)
         }
     }
 
-    private fun floodMundane(): Map<Pair<Dir, Dir>, Int?> {
-        val entrances = mapOf(
-            Dir.L to paths.first { it.x == 0 },
-            Dir.U to paths.first { it.y == 0 },
-            Dir.R to paths.first { it.x == width - 1 },
-            Dir.D to paths.first { it.y == height - 1 },
-        )
+    private fun floodRecursive(from: Dir, to: Dir, rooms: Map<String, Room>, depth: Int, maxDepth: Int) =
+        sides[from]!!.minOf { (startPos, _) ->
 
-        return Dir.entries.generateAllPairs().associateWith { inOut ->
-            val toVisit = mutableMapOf(entrances[inOut.first]!! to 0)
-            val visited = mutableSetOf<Point>()
-            var outDist: Int? = null
+            val toVisit = mutableMapOf(startPos to from to 0L)
+            val visited = mutableSetOf<Pair<Point, Dir>>()
+            var outDist: Long? = null
 
-            while (toVisit.isNotEmpty() && outDist == null) {
+            while (toVisit.isNotEmpty()) {
                 val (current, dist) = toVisit.entries.first()
+                val (currentPos, currentDir) = current
+                val currentRoom = rooms[recursiveLayout[currentPos]!!]!!
                 toVisit.remove(current)
 
-                if (current == entrances[inOut.second]!!) {
-                    outDist = dist
-                } else {
-                    if (!visited.contains(current)) {
-                        visited.add(current)
+                if (currentPos in sides[to]!!) {
+                    currentRoom.shortestPath(currentDir.opposite(), to, rooms, depth + 1, maxDepth)
+                        .takeIf { it != Long.MAX_VALUE }?.also { outDist = min(outDist ?: Long.MAX_VALUE, dist + it) }
+                }
+                if (!visited.contains(current)) {
+                    visited.add(current)
 
-                        Dir.entries.forEach { d ->
-                            val next = current + d
-                            if (next.inside() &&
-                                !visited.contains(next) &&
-                                !toVisit.containsKey(next) &&
-                                paths.contains(next)
-                            ) {
-                                toVisit[next] = dist + 1
-                            }
+                    Dir.entries.forEach { d ->
+                        val next = currentPos + d
+                        if (next.inside() &&
+                            !visited.contains(next to d)
+                        ) {
+                            min(
+                                toVisit[next to d] ?: Long.MAX_VALUE,
+                                currentRoom.shortestPath(currentDir.opposite(), d, rooms, depth + 1, maxDepth)
+                                    .takeIf { it != Long.MAX_VALUE }?.let { dist + it } ?: Long.MAX_VALUE,
+                            ).takeIf { it < Long.MAX_VALUE }?.also { toVisit[next to d] = it }
+
                         }
                     }
                 }
             }
+            outDist ?: Long.MAX_VALUE
+        }
 
-            outDist
-        }.filterValues { it != null }
+    private fun floodMundane(from: Dir, to: Dir): Long {
+        val toVisit = mutableMapOf(entrances[from]!! to 0L)
+        val visited = mutableSetOf<Point>()
+        var outDist: Long? = null
+
+        while (toVisit.isNotEmpty() && outDist == null) {
+            val (current, dist) = toVisit.entries.first()
+            toVisit.remove(current)
+
+            if (current == entrances[to]!!) {
+                outDist = dist
+            } else {
+                if (!visited.contains(current)) {
+                    visited.add(current)
+
+                    Dir.entries.forEach { d ->
+                        val next = current + d
+                        if (next.inside() &&
+                            !visited.contains(next) &&
+                            !toVisit.containsKey(next) &&
+                            paths.contains(next)
+                        ) {
+                            toVisit[next] = dist + 1
+                        }
+                    }
+                }
+            }
+        }
+
+        return outDist ?: Long.MAX_VALUE
     }
 
     fun Point.inside() =
-        (0..width).contains(x) && (0..height).contains(y)
+        (0 until width).contains(x) && (0 until height).contains(y)
 }
 
 class RoomBuilder(

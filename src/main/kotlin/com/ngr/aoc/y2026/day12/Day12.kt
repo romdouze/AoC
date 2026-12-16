@@ -31,9 +31,8 @@ class Day12 : Day<Room, Long, Long>() {
         }
     }
 
-    override fun part1(lines: List<Room>): Long {
-        TODO("Not yet implemented")
-    }
+    override fun part1(lines: List<Room>) =
+        RecursiveWalker(lines).shortestPathFromLeftToRight(1)
 
     override fun part2(lines: List<Room>): Long {
         TODO("Not yet implemented")
