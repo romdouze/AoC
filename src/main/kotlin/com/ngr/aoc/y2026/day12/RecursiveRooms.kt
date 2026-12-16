@@ -36,12 +36,17 @@ data class Room(
         Dir.D to recursiveLayout.filterKeys { it.y == height - 1 },
     )
 
+    private val pathCache = mutableMapOf<Triple<Dir, Dir, Int>, Long>()
+    private val floodCache = mutableMapOf<Point, Map<Point, Long>>()
+
     fun shortestPath(from: Dir, to: Dir, rooms: Map<String, Room>, depth: Int, maxDepth: Int): Long {
-        return if (depth == maxDepth) {
-            floodMundane(from, to)
-        } else {
-            floodRecursive(from, to, rooms, depth, maxDepth)
-        }
+        return pathCache[Triple(from, to, depth)] ?: let {
+            if (depth == maxDepth) {
+                floodMundane(from, to)
+            } else {
+                floodRecursive(from, to, rooms, depth, maxDepth)
+            }
+        }.also { pathCache[Triple(from, to, depth)] = it }
     }
 
     private fun floodRecursive(from: Dir, to: Dir, rooms: Map<String, Room>, depth: Int, maxDepth: Int) =
@@ -83,19 +88,19 @@ data class Room(
         }
 
     private fun floodMundane(from: Dir, to: Dir): Long {
-        val toVisit = mutableMapOf(entrances[from]!! to 0L)
-        val visited = mutableSetOf<Point>()
-        var outDist: Long? = null
+        val fromEntrance = entrances[from]!!
+        val toEntrance = entrances[to]!!
 
-        while (toVisit.isNotEmpty() && outDist == null) {
-            val (current, dist) = toVisit.entries.first()
-            toVisit.remove(current)
+        if (!floodCache.containsKey(fromEntrance)) {
+            val toVisit = mutableMapOf(fromEntrance to 0L)
+            val visited = mutableMapOf<Point, Long>()
 
-            if (current == entrances[to]!!) {
-                outDist = dist
-            } else {
+            while (toVisit.isNotEmpty()) {
+                val (current, dist) = toVisit.entries.first()
+                toVisit.remove(current)
+
                 if (!visited.contains(current)) {
-                    visited.add(current)
+                    visited[current] = dist
 
                     Dir.entries.forEach { d ->
                         val next = current + d
@@ -109,9 +114,11 @@ data class Room(
                     }
                 }
             }
+
+            floodCache[fromEntrance] = visited
         }
 
-        return outDist ?: Long.MAX_VALUE
+        return floodCache[fromEntrance]?.getOrDefault(toEntrance, Long.MAX_VALUE) ?: Long.MAX_VALUE
     }
 
     fun Point.inside() =
